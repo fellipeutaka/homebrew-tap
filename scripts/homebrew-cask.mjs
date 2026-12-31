@@ -20,6 +20,9 @@ if (positionals.length !== 1 || !version) {
 const info = execFileSync('/usr/bin/unzip', ['-p', archive, 'Bocchi.app/Contents/Info.plist']);
 const minimumMacOS = execFileSync('/usr/bin/plutil', ['-extract', 'LSMinimumSystemVersion', 'raw', '-'], { input: info, encoding: 'utf8' }).trim();
 if (!/^27\.\d+\.\d+$/.test(minimumMacOS)) throw new Error(`Unsupported cask macOS minimum: ${minimumMacOS}`);
+// The tap copies this generator as a standalone script and can rerun old releases.
+const files = execFileSync('/usr/bin/unzip', ['-Z', '-1', archive], { encoding: 'utf8' }).split('\n');
+const youtube = files.includes('Bocchi.app/Contents/Resources/runtime/homebrew-youtube');
 const repository = 'https://github.com/fellipeutaka/homebrew-tap';
 const url = values.local ? pathToFileURL(archive).href : `${repository}/releases/download/bocchi-v${version}/${filename}`;
 const hash = createHash('sha256');
@@ -39,7 +42,7 @@ console.log(`cask "bocchi" do
   end
 
   depends_on arch: :arm64
-  depends_on formula: "ffmpeg"
+  depends_on formula: "ffmpeg"${youtube ? '\n  depends_on formula: "yt-dlp"\n  depends_on formula: "deno"' : ''}
   depends_on macos: :golden_gate
 
   app "Bocchi.app"
