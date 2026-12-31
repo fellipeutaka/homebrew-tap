@@ -1,8 +1,8 @@
 cask "bocchi" do
-  version "0.2.0"
-  sha256 "f8bc533c50da2b1fd06d0b65c9fa8403bf5cf924c7feac2f9adbfddbdf013af3"
+  version "0.2.1"
+  sha256 "ed379717e2c7ac710ba7cea5167a3755c5ca3f98829a251d8cfa085dfb08eb04"
 
-  url "https://github.com/fellipeutaka/homebrew-tap/releases/download/bocchi-v0.2.0/bocchi-0.2.0-macos-arm64.zip"
+  url "https://github.com/fellipeutaka/homebrew-tap/releases/download/bocchi-v0.2.1/bocchi-0.2.1-macos-arm64.zip"
   name "Bocchi"
   desc "Local audio and video transcription"
   homepage "https://github.com/fellipeutaka/homebrew-tap"
