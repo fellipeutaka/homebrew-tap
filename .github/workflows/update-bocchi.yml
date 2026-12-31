@@ -1,0 +1,72 @@
+name: Update Bocchi cask
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published Bocchi release tag
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bocchi-cask
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'bocchi-v')
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Generate the cask from the published ZIP
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^bocchi-v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            printf 'Invalid release tag: %s\n' "$RELEASE_TAG" >&2
+            exit 1
+          fi
+          version="${BASH_REMATCH[1]}"
+          archive="bocchi-$version-macos-arm64.zip"
+          candidate="$RUNNER_TEMP/bocchi.rb"
+
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft' | grep -qx false
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$archive" --dir "$RUNNER_TEMP"
+          node scripts/homebrew-cask.mjs "$RUNNER_TEMP/$archive" > "$candidate"
+          ruby -c "$candidate"
+
+          current="$(sed -nE 's/^  version "([^"]+)"$/\1/p' Casks/bocchi.rb)"
+          if [[ -n "$current" ]]; then
+            comparison="$(ruby -rrubygems -e 'puts Gem::Version.new(ARGV[0]) <=> Gem::Version.new(ARGV[1])' "$version" "$current")"
+            if [[ "$comparison" == -1 ]]; then
+              printf 'Keeping newer cask version %s.\n' "$current"
+              exit 0
+            fi
+            if [[ "$comparison" == 0 ]]; then
+              if cmp -s Casks/bocchi.rb "$candidate"; then
+                printf 'Cask already matches %s.\n' "$RELEASE_TAG"
+                exit 0
+              fi
+              printf 'Version %s is already published with different cask metadata. Publish a new version.\n' "$version" >&2
+              exit 1
+            fi
+          fi
+
+          cp "$candidate" Casks/bocchi.rb
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add Casks/bocchi.rb
+          git commit -m "Update Bocchi to $version"
+          git push origin HEAD:main
